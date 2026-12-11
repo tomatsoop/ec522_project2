@@ -28,13 +28,11 @@ source("final_script.R", local = knitr::knit_global())
 
 #### Executive Summary
 
-This report evaluates several forecasting methods to predict the monthly electric vehicle registrations in the United States. Variable current economic events can impact household decisions to purchase a vehicle, such as changes in federal tax incentives, changing economic conditions, and uncertainty surrounding consumer adoption. Using monthly historical data on EV registrations, gasoline prices, and automobile interest rates, this project compares several benchmark forecasting models along with more complex models that incorporate historical observations.
+This report evaluates several forecasting methods to predict the monthly electric vehicle registrations in the United States. Variable current economic events can impact household decisions to purchase a vehicle, such as changes in federal tax incentives, changing economic conditions, and uncertainty surrounding consumer adoption. Using monthly historical data on EV registrations, gasoline prices, and automobile interest rates, this project compares several benchmark forecasting models along with more complex models that incorporate historical observations, utilizing a 95% prediction interval for the final forecast.
 
-The final forecast model utilizes a 95% prediction interval to capture this uncertainty due to recent changes with federal policy that impacts the model's ability to forecast the long term effects.
+Overall, the report shows that more sophisticated forecasting methods can improve point-forecast accuracy compared to benchmark models by reducing testing error; however, many results were not statistically significant, meaning we failed to find evidence that the model is better. The recommended model chosen, the Log ARIMA, utilizes historical changes and seasonal patterns in the EV registration to forecast future registration numbers without requiring additional economic predictors.
 
-Overall, report shows that more sophisticated forecasting methods can improve point forecast accuracy compared to benchmark models in terms of reducing testing error, however many of the results were not statistically significant, meaning we failed to find evidence that the model is better. The recommended model chosen, the Log ARIMA, utilizes historical changes and seasonal patterns in the EV registration to forecast future registration numbers without requiring additional economic predictors.
-
-The initial model trained on 12 years of historical data was able to successfully capture 44 months of the actual registrations within the 95% prediction interval out of the 46 months evaluated. The two months that fell outside of the intervals occurred in October and November 2025, following the expiration of the Federal EV Tax credit incentives. This highlights the limits of the model's potential to capture shocks during significant policy changes.
+The initial model trained on 12 years of historical data was able to successfully capture 44 months of the actual registrations within the 95% prediction interval out of the 46 months evaluated. The two months that fell outside of the intervals occurred in October and November 2025, following the expiration of the Federal EV Tax credit incentives. This highlights the model's limited ability to capture shocks during major policy changes.
 
 ```{r}
 forecast_graph
@@ -68,37 +66,41 @@ knitr::kable(
   ))
 ```
 
-The EV registrations for November 2026 reports a predicted forecast with a lower bound at 55,718 registrations and a upper bound with 125,816 registrations, and a predicted average of 85,535 registrations. Comparing the actual number of registrations in October 2026 compared to the forecast for November 2026, we expect to see a 15.42% decline in registrations since October with a prediction interval of a 44.90% decrease up to a increase of 24.41%. Because the prediction interval includes positive and negative changes, the model cannot reliably establish the direction of the monthly changes. Decision makers should consider the full prediction interval rather than relying solely on a predicted decline or growth.
+The EV registrations for November 2026 reports a predicted forecast with a lower bound at 55,718 registrations and an upper bound with 125,816 registrations, and a predicted average of 85,535 registrations. Comparing the actual number of registrations in October 2026 compared to the forecast for November 2026, we expect to see a 15.42% decline in registrations since October with a prediction interval of a 44.90% decrease up to a increase of 24.41%. Because the prediction interval includes positive and negative changes, the model cannot reliably establish the direction of the monthly changes. Decision makers should consider the full prediction interval rather than relying solely on a predicted decline or growth.
 
 {{<pagebreak>}}
 
 **Forecasting Problem: US EV Sales Metric**
 
-In this project, we will be forecasting the trends of EV registration using the predictors: Gasoline prices and Car Loan Interest Rates. The model will forecast based on the monthly data collected by EMBER, a company focusing on energy research.
+In this project, we will be forecasting the trends of EV registrations using the predictors: Gasoline prices and Car Loan Interest Rates. The model will forecast based on the monthly data collected by EMBER, a company focusing on energy research.
 
 The target variable is the monthly EV sales in the United States. In the original data set, EMBER collects new passenger cars registered for the first time in the month. In this case, every single new car registered will be considered a sale of a new car (view source data methodology for more). EV in this forecasting data will include Battery Electric as well as Plug-in Hybrid cars.
 
+The target audience for this forecast, who can benefit, are automobile manufacturers and dealerships to inform about inventory planning and short-term changes in consumer demand for electric vehicles.
+
 ##### **Data Collection and Transformations**
 
-The EV Sales Data Tracker provides a monthly data set on EV and combustion car sales across 59 countries. Our purpose for this is forecasting the 1 month ahead EV sales for the United States.
+The EV Sales Data Tracker provides a monthly data set on EV and combustion car sales across 59 countries. Our purpose for this is forecasting the 1-month-ahead EV sales for the United States.
 
 Additional parameters added were the regular gasoline prices from GASREGM and a 60 Month Auto loan rate from BRMALR0102.
 
-The BRMALR0102 is the Bankrate Monitor (BRM): Auto Loan Rate – 60 Month New Car which represents the monthly car interest rate. The original data was collected weekly so the rates were averaged across for each month.
+The BRMALR0102 is the Bankrate Monitor (BRM): Auto Loan Rate – 60 Month New Car, which represents the monthly car interest rate. The original data was collected weekly, so the rates were averaged for each month.
 
-The GASREGM is the gasoline price series collected from U.S. Energy Information Administration (EIA) : US Regular All Formulations Gas Price. The data set used the ALFRED vintage to prevent data leakage. The units measured are dollars per gallon for gasoline and on a monthly frequency.
+The GASREGM is the gasoline price series collected from the U.S. Energy Information Administration (EIA) : US Regular All Formulations Gas Price. The data set used the ALFRED vintage to prevent data leakage. The units measured are dollars per gallon for gasoline and are measured on a monthly frequency.
 
-For the rest of the project, each parameter was transformation, specifically:
+For the rest of the project, each parameter was transformed, specifically:
 
 - EV Registrations: First Difference Natural Log - Approximate Monthly Growth
 
 - Gasoline Prices: First difference of natural log - Approximate Monthly Price growth rate
 
-- Auto loan interest Rates: First Difference - Monthly Percentage point change in interest Rates
+- Auto loan interest Rates: First Difference - Monthly percentage-point change in interest Rates
 
-Each variable had a lagged period within the data set to capture delayed economic effects. One of the key assumptions for this decision was that changes in gas prices requires timing and consideration before purchasing a EV.
+Each variable had a lagged period within the data set to capture delayed economic effects. One of the key assumptions for this decision was that changes in gas prices require timing and consideration before purchasing an EV.
 
-{{<pagebreak>}} \##### **Exploratory Data Analysis**
+{{<pagebreak>}}
+
+**Exploratory Data Analysis**
 
 ```{r}
 ev_gas |>
@@ -144,7 +146,7 @@ ev_gas |>
 
 - January 1, 2023 - Removal of the manufacturer sales cap: The Inflation Reduction Act, manufactures that had previously exceeded the 200,000 vehicle sales cap became eligible again for the EV tax credits under the revised eligibility rules.
 
-  October 1, 2025 - Expiration of Federal EV tax credits: Under the One Big Beautiful Bill, the EV tax for consumers ended on September 30th 2025. Purchases of EVs before that period may have caused a surge in demand before a sudden decline.
+- October 1, 2025 - Expiration of Federal EV tax credits: Under the One Big Beautiful Bill, the EV tax credit for consumers ended on September 30th 2025. Purchases of EVs before that period may have caused a surge in demand before a sudden decline.
 
 ##### **Seasonal Growth Patterns**
 
@@ -159,7 +161,7 @@ ev_gas |>
   theme_minimal()
 ```
 
-- The series trends with time, taking the log growth allows us to see some sort of monthly seasonality in the data. Variable years have variable spikes, however January appears to have a reasonable consistency.
+- The series trends over time; taking the log growth allows us to see some sort of monthly seasonality in the data. Variable years have variable spikes; however, January appears to have a reasonable consistency.
 
 ##### **ACF of Registrations**
 
@@ -183,9 +185,9 @@ ev_gas |>
   theme_minimal()
 ```
 
-- Taking the log difference of ACF, we see that the auto correlation declines much more quickly, however there are still spikes particularity at lag 12 suggesting seasonality.
+- Taking the log difference of ACF, we see that the autocorrelation declines much more quickly; however, there are still spikes, particularly at lag 12, suggesting seasonality.
 
-- The log difference suggest that it helps remove persistent trend however seasonality still remains.
+- The log difference suggests that it helps remove persistent trend; however, seasonality still remains.
 
 ##### **KPSS Test**
 
@@ -211,9 +213,9 @@ We are now able to model how registration changes month to month.
 
 ##### **Policy Shocks**
 
-One of the main interests is the effect of the policy changes that happened on January 1st 2023 where the 200,000 -vehicle manufacturer tax credit cap was removed under the Inflation Reduction Act. On September 30th, 2025, the termination of the federal clean vehicle purchase tax credits. One of the important point to be aware is that the plans to terminate the EV tax credit was signed in July 4th 2025 and implemented in September. Customer purchases may have anticipated the removal 3 months ahead, encouraging purchases in July
+One of the main interests is the effect of the policy changes that happened on January 1st 2023 where the 200,000 -vehicle manufacturer tax credit cap was removed under the Inflation Reduction Act. On September 30th, 2025, the termination of the federal clean vehicle purchase tax credits. One of the important point to be aware is that the plans to terminate the EV tax credit was signed in July 4th 2025 and implemented in September. Customers may have anticipated the removal 3 months ahead, encouraging purchases in July.
 
-Because both policy changes occurred after the initial training and validation periods, there was not enough historical data for dummy variables to produce reliable estimates of its effects. Instead we can observe the effects:
+Because both policy changes occurred after the initial training and validation periods, there was not enough historical data for dummy variables to produce reliable estimates of their effects. Instead, we can observe the effects:
 
 ```{r}
 ev_gas_plot
@@ -228,9 +230,9 @@ ev_gas |>
 
 - Log-Difference EV registration represents the month to month growth rate of EV registrations.
 
-Figure 1 shows a 48% decline in EV registration from September to October. This decline coincides with the expiration of federal EV tax credits on September 30, 2025.
+The figure shows a 48% decline in EV registrations from September to October. This decline coincides with the expiration of federal EV tax credits on September 30, 2025.
 
-Another detail to notice here is a the seasonality dip at each January suggesting a 12 month cycle.
+Another detail to notice here is the seasonality dip at each January, suggesting a 12 month cycle.
 
 ##### **Benchmark Models**
 
@@ -250,7 +252,7 @@ In this forecast, we will be using 4 benchmark models:
 
 - Drift: Last observed value plus an averaged historical change per period
 
-The Naive benchmark has the smallest RMSE of 23758.47, we will be using that as a benchmark to compete with in our forecast
+The Naive benchmark has the smallest RMSE of 23758.47; we will be using that as a benchmark to compete with in our forecast.
 
 ##### **Univariate Models: ETS, ARIMA, Log**
 
@@ -269,11 +271,11 @@ model_train |>
   knitr::kable()
 ```
 
-ETS: Multiplicative Error, Additive trend, and No seasonality
+ETS: Multiplicative Error, Additive trend, and no seasonality
 
-ARIMA: First order difference, two moving average terms, and one seasonal auto regressive term at lag 12
+ARIMA: First-order differencing, two moving average terms, and one seasonal autoregressive term at lag 12
 
-Log(ARIMA): First order differentiating of logged registrations, two moving average terms, one seasonal auto regressive term, one seasonal moving term, and drift
+Log(ARIMA): First-order differencing of logged registrations, two moving average terms, one seasonal autoregressive term, one seasonal moving average term, and drift.
 
 Each model specification was selected by minimizing the AICc, while model coefficients were estimated using maximum likelihood. Here, we see that the Log ARIMA outperformed the ARIMA and ETS model.
 
@@ -310,11 +312,11 @@ b[b[, 1] != 0, , drop = FALSE] |>
   )
 ```
 
-The Retained Lasso Regression Predictors tell us that only the EV lag at periods 9 and 12 were maintained in lasso regression during the training period while the rest were shrunk to 0 by the lambda penalty. This tells us that the historical data of EV registrations may be a more helpful indicator instead of external variables like gas or car rates, as per this model. The 12 month lag can be seen in the seasonal dips at every December - January looking at the plot from above. This suggests possible strong seasonal data, which is also reflected in the ARIMA model selection.
+The Retained Lasso Regression Predictors tell us that only the EV lag at periods 9 and 12 were maintained in lasso regression during the training period, while the rest were shrunk to 0 by the lambda penalty. This tells us that the historical data of EV registrations may be a more helpful indicator instead of external variables like gas or car rates, as per this model. The 12 month lag can be seen in the seasonal dips at every December–January when looking at the plot from above. This suggests possible strong seasonal data, which is also reflected in the ARIMA model selection.
 
-##### **ARIMAX Model**
+{{<pagebreak>}}
 
-##### **Lasso vs ARIMAX Model: 2 vs 6 Regressors**
+##### **ARIMAX Model: Lasso vs ARIMAX Model: 2 vs 6 Regressors**
 
 ```{r}
 model_train |> select(arimax) |> report()
@@ -326,7 +328,7 @@ The ARIMAX regressors included:
 
 - Interest Rate Change at lags: 1, 3, 6
 
-Gasoline prices may play a long term decision factor for consumers, a higher persistent price in gas over time may shift behavior into a cheaper fuel cost alternative.
+Gasoline prices may play a long term decision factor for consumers; a higher persistent price in gas over time may shift behavior into a cheaper fuel cost alternative.
 
 Lagged predictors for interest rate changes may capture consumer behavior about timing the markets by delaying purchases.
 
@@ -359,13 +361,13 @@ The correlation forecast errors within the five models suggests that the models 
 combined_comparison |> knitr::kable(digits = 2)
 ```
 
-The combined forecast model consisting of ETS, ARIMA, Log ARIMA, and ARIMAX achieved lower RMSE than the individual models. Except the Diebold-Mariano test provides statistically insignificant results at p value = 0.2188, saying that the combined forecast model achieved lower RMSE compared to the naive model but not at a statistically significant.
+The combined forecast model consisting of ETS, ARIMA, Log ARIMA, and ARIMAX achieved lower RMSE than the individual models. However, the Diebold-Mariano test provides statistically insignificant results at p-value = 0.2188, indicating that the combined forecast model achieved lower RMSE compared to the naive model but not at a statistically significant level.
 
 ##### **Out of Sample Forecast Evaluation**
 
-The initial training period includes data from January 2011 which is the earliest data point, till December 2022, which is 144 monthly observations. The evaluation sample includes data from January 2023 - October 2026 which is 46 monthly data points. The forecast horizon is 1 month ahead.
+The initial training period includes data from January 2011, which is the earliest data point, till December 2022, which is 144 monthly observations. The evaluation sample includes data from January 2023 to October 2026, which is 46 monthly data points. The forecast horizon is 1 month ahead.
 
-An expanding window was used to re-estimate each model, simulating new observations per 1 step ahead horizons. This allows the model to retrain historical information while incorporating new observations. All models were evaluated using one month ahead forecasts, with error metrics RMSE, MAE, and MAPE.
+An expanding window was used to re-estimate each model, simulating new observations per 1-step-ahead horizon. This allows the model to retrain on historical information while incorporating new observations. All models were evaluated using one-month-ahead forecasts, with error metrics RMSE, MAE, and MAPE.
 
 ```{r}
 final_accuracy |>
@@ -388,11 +390,11 @@ final_accuracy |>
   knitr::kable(digits = 2)
 ```
 
-The final rankings tell us that the model of 4 combined methods produces the lowest RMSE of out of the 13 models, including the benchmarks.
+The final rankings tell us that the model of 4 combined methods produces the lowest RMSE out of the 13 models, including the benchmarks.
 
 Here, we can see that the naive model has the lowest RMSE among the benchmark models.
 
-While the Log ARIMA did not produce the lowest RMSE among the combined forecast, it has the lowest MAE of all the models. The final forecast will use the Log ARIMA model.
+While the Log ARIMA did not produce the lowest RMSE among the combined forecasts, it has the lowest MAE of all the models. The final forecast will use the Log ARIMA model.
 
 ##### **Diebold - Mariano Test**
 
@@ -400,13 +402,13 @@ While the Log ARIMA did not produce the lowest RMSE among the combined forecast,
 dm_naive
 ```
 
-The Diebold-Mariano Test states we failed to reject the null hypothesis at the 5% significance level. In this case, there is insufficient statistical evidence to say that the Log ARIMA outperformed the Naive model. However, the RMSE of the Naive model at 23758.47 vs the RMSE of the Log ARIMA model at 20928.18 showed a 11.91% reduction in RMSE.
+The Diebold-Mariano Test states that we failed to reject the null hypothesis at the 5% significance level. In this case, there is insufficient statistical evidence to say that the Log ARIMA outperformed the Naive model. However, the RMSE of the Naive model at 23758.47 vs. the RMSE of the Log ARIMA model at 20928.18 showed an 11.91% reduction in RMSE.
 
 ```{r}
 dm_combined_naive
 ```
 
-Similarly, the 4 model combined forecast produced a 13.10% reduction in RMSE compared to the Naive model. However th the p value of 0.2188 there is insufficient evidence to say that the combined model performs better than the naive.
+Similarly, the 4-model combined forecast produced a 13.10% reduction in RMSE compared to the Naive model. However th the p value of 0.2188 there is insufficient evidence to say that the combined model performs better than the naive.
 
 ##### **95% prediction Interval**
 
@@ -428,13 +430,15 @@ Evaluating the accuracy of our prediction interval, among the 46 monthly observa
 missed_dates |> knitr::kable()
 ```
 
-The two months were October 2025 and November 2025, which were two months immediately following the EV tax credit being rescinded. Consumers may have purchased EVs in the month before the tax credit ended contributing to a higher demand in September leading up to a decline in October and into November. Because the Log ARIMA model utilized historical registration data, the model was not able to incorporate policy changes. These large shocks are reflected in the two dates that were missed outside the 95% intervals.
+The two months were October 2025 and November 2025, which were two months immediately following the EV tax credit being rescinded. Consumers may have purchased EVs in the month before the tax credit ended, contributing to a higher demand in September leading up to a decline in October and into November. Because the Log ARIMA model utilized historical registration data, the model was not able to incorporate policy changes. These large shocks are reflected in the two dates that were missed outside the 95% intervals.
+
+{{<pagebreak>}}
 
 ##### **Final One-Month-Ahead Forecast**
 
 The final model utilizes the Log ARIMA model, refitted on all the available monthly observations from January 2011 through October 2026 to forecast November 2026.
 
-While it was not the model with the lowest RMSE, the additional complexity of the combined models did not add a significant reduction in RMSE. The Diebold-Marino test did not show any statistically significant evidence that it performed better than the naive benchmark model. A relatively wide prediction interval also shows us that the historical data generally falls within the 95% prediction intervals. However, wide intervals also indicate substantial forecast uncertainty.
+Although the combined forecast achieved the lowest RMSE, the Log ARIMA model achieved the lowest MAE while maintaining a simpler model structure. Neither model demonstrated statistically significant improvement over the Naive benchmark using the Diebold-Marino test. The wider 95% prediction intervals also indicate forecast uncertainty.
 
 ```{r}
 final_interval |>
