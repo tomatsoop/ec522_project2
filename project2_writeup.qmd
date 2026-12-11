@@ -438,7 +438,7 @@ The two months were October 2025 and November 2025, which were two months immedi
 
 The final model utilizes the Log ARIMA model, refitted on all the available monthly observations from January 2011 through October 2026 to forecast November 2026.
 
-Although the combined forecast achieved the lowest RMSE, the Log ARIMA model achieved the lowest MAE while maintaining a simpler model structure. Neither model demonstrated statistically significant improvement over the Naive benchmark using the Diebold-Marino test. The wider 95% prediction intervals also indicate forecast uncertainty.
+Although the combined forecast achieved the lowest RMSE, the Log ARIMA model achieved the lowest MAE while maintaining a simpler model structure. Neither model demonstrated statistically significant improvement over the Naive benchmark using the Diebold-Mariano test. The wider 95% prediction intervals also indicate forecast uncertainty.
 
 ```{r}
 final_interval |>
