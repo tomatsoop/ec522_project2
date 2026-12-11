@@ -143,9 +143,6 @@ lb_results = model_train |>
 # Trying out a lasso for every lag and parameter
 # For loop for every lag 1-12 for every parameter
 
-
-library(glmnet)
-
 #Lasso Regression 
 
 # 1. Generate lagged predictors
@@ -243,10 +240,7 @@ optimal_lambda = tibble(
     x = "Log Lambda", y = "Validation RMSE (Log Growth)") + theme_minimal()
 
 
-# ============================================================
-# REFIT MODEL USING OPTIMAL LAMBDA
-# ============================================================
-
+# Refit model using optimal lambda
 lasso_final = glmnet(
   x_train, y_train,
   alpha = 1, lambda = best_lambda,standardize = TRUE)
@@ -259,10 +253,7 @@ b[b[, 1] != 0, , drop = FALSE]
 # Number of retained predictors, excluding intercept
 sum(b[-1, 1] != 0)
 
-
-# ============================================================
-# RESIDUAL DIAGNOSTICS
-# ============================================================
+# Evaluating Residuals
 
 lasso_fitted = as.numeric(
   predict(lasso_final, newx = x_train))
@@ -287,9 +278,7 @@ acf(lasso_residuals, lag.max = 24, main = "ACF of Lasso Residuals")
 Box.test(lasso_residuals, lag = 12,type = "Ljung-Box")
 
 
-# ============================================================
-# OUT-OF-SAMPLE EXPANDING-WINDOW FORECASTING
-# ============================================================
+# Out of sample expanding window, using optimal lambda
 
 # Previous month's registrations for back-transformation
 ev_gas = ev_gas |>
@@ -337,9 +326,7 @@ lasso_results = lasso_data |>
   filter(Date >= yearmonth("2023 Jan"))
 
 
-# ============================================================
-# OUT-OF-SAMPLE FORECAST ACCURACY
-# ============================================================
+# Out of sample accuracy metrics
 
 lasso_accuracy = lasso_results |>
   summarise(
@@ -364,7 +351,8 @@ lasso_plot = lasso_results |>
     subtitle = "Expanding-window one-month-ahead forecasts",
     x = "Date", y = "EV Registrations",color = NULL) +theme_minimal()
 
-### Benchmark models 
+
+# Benchmark models 
 # Expanding-window cross-validation
 ev_cv = ev_gas |>
   stretch_tsibble(.init = 144, .step = 1)
@@ -479,63 +467,7 @@ forecast_plot = bind_rows(
     select(Date, .model, prediction = .mean)
 )
 
-combined_interval = combined_fc |>
-  hilo(level = 95) |>
-  unpack_hilo(`95%`) |>
-  as_tibble()
-
-# Plot forecasts against actual registrations
-forecast_graph = ggplot() +
-  geom_ribbon(
-    data = combined_interval,
-    aes(
-      x = Date, ymin = `95%_lower`, ymax = `95%_upper`),
-    fill = "blue", alpha = 0.12) +
-  geom_line(
-    data = test, aes(x = Date, y = Registrations, color = "Actual"), linewidth = 1) +
-  geom_line(
-    data = forecast_plot,
-    aes(x = Date, y = prediction, color = .model), linewidth = 0.7) +
-  labs(
-    title = "Out-of-Sample Forecast Comparison",
-    subtitle = "One-month-ahead forecasts with combined 95% prediction intervals",
-    x = "Date",  y = "EV Registrations", color = "Model") +
-  scale_color_manual(values = c(
-    "Actual" = "black",
-    "log_arima" = "blue",
-    "arimax" = "red",
-    "lasso" = "darkgreen",
-    "drift" = "orange",
-    "arima" = "purple",
-    "combined" = "brown",
-    "ets" = "pink",
-    "naive" = "gray")) +
-    theme_minimal()
-
-interval_accuracy = combined_interval |>
-  select(Date, `95%_lower`, `95%_upper`) |>
-  left_join(
-    test |> as_tibble() |> select(Date, Registrations),
-    by = "Date"
-  ) |>
-  mutate(
-    covered = Registrations >= `95%_lower` &
-      Registrations <= `95%_upper`
-  )
-
-# Look at how well the actual data falls within 95% confidence interval
-interval_accuracy_tbl = interval_accuracy |>
-  summarise(
-    n = n(), n_covered = sum(covered),
-    n_missed = sum(!covered), coverage = mean(covered) * 100,
-    avg_width = mean(`95%_upper` - `95%_lower`)) |> knitr::kable(digits = 2)
-
-# View the missing Dates
-missed_dates = interval_accuracy |>
-  filter(!covered) |>
-  select(Date, Registrations, `95%_lower`, `95%_upper`)
-
-# expand on it 
+ 
 
 # Final DM test
 # Diebold-Mariano Tests
@@ -746,9 +678,7 @@ forecast_graph = ggplot() +
   )) +
   theme_minimal()
 
-# ============================================================
-# PREDICTION INTERVAL EVALUATION
-# ============================================================
+# Prediction interval Evaluation 
 
 interval_accuracy = log_arima_interval |>
   select(Date, `95%_lower`, `95%_upper`) |>
@@ -806,3 +736,13 @@ final_interval = final_fc |>
 final_interval |>
   select(Date, .mean, `95%_lower`, `95%_upper`) |>
   knitr::kable(digits = 0)
+
+# Display final results
+final_accuracy
+dm_results
+dm_combined4
+dm_naive
+dm_combined_naive
+interval_accuracy_tbl
+forecast_graph
+final_fc
