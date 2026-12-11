@@ -38,13 +38,7 @@ install.packages(c("tidyverse", "fpp3", "ggtime",
 2. Set the working directory to the project directory.
 3. Install the required R packages.
 4. Ensure the CSV files are located in the `data/` folder.
-5. Run the R script:
-
-```r
-source("final_script.R")
-```
-
-6. Open and render the Quarto write-up `project2_writeup.qmd` to reproduce the final report.
+5. Open and render the Quarto write-up `project2_writeup.qmd` to reproduce the final report.
 
 ## Forecasting Methods
 
