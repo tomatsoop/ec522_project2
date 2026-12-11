@@ -1,0 +1,451 @@
+---
+title: "US Electric Vehicle Registration Forecast"
+subtitle: "EC 522 — Forecasting Final Project"
+author: "Sabrina Zhang"
+date: "December 11, 2026"
+format:
+  pdf:
+    toc: false
+    number-sections: false
+    documentclass: article
+    classoption: titlepage
+    geometry: margin=0.8in
+    fontsize: 11pt
+    fig-pos: "H"
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| echo: false
+#| message: false
+#| include: false
+
+source("final_script.R", local = knitr::knit_global())
+```
+
+#### Executive Summary
+
+This report evaluates several forecasting methods to predict the monthly electric vehicle registrations in the United States. Variable current economic events can impact household decisions to purchase a vehicle, such as changes in federal tax incentives, changing economic conditions, and uncertainty surrounding consumer adoption. Using monthly historical data on EV registrations, gasoline prices, and automobile interest rates, this project compares several benchmark forecasting models along with more complex models that incorporate historical observations.
+
+The final forecast model utilizes a 95% prediction interval to capture this uncertainty due to recent changes with federal policy that impacts the model's ability to forecast the long term effects.
+
+Overall, report shows that more sophisticated forecasting methods can improve point forecast accuracy compared to benchmark models in terms of reducing testing error, however many of the results were not statistically significant, meaning we failed to find evidence that the model is better. The recommended model chosen, the Log ARIMA, utilizes historical changes and seasonal patterns in the EV registration to forecast future registration numbers without requiring additional economic predictors.
+
+The initial model trained on 12 years of historical data was able to successfully capture 44 months of the actual registrations within the 95% prediction interval out of the 46 months evaluated. The two months that fell outside of the intervals occurred in October and November 2025, following the expiration of the Federal EV Tax credit incentives. This highlights the limits of the model's potential to capture shocks during significant policy changes.
+
+```{r}
+forecast_graph
+```
+
+```{r}
+oct_actual = ev_gas |>
+  filter(Date == yearmonth("2026 Oct")) |>
+  pull(Registrations)
+
+final_interval |>
+  mutate(
+    October_actual = oct_actual,
+    absolute_change = .mean - oct_actual,
+    pct_change = 100 * (.mean / oct_actual - 1),
+    lower_change = 100 * (`95%_lower` / oct_actual - 1),
+    upper_change = 100 * (`95%_upper` / oct_actual - 1)
+  ) |>
+  select(Date, October_actual, .mean, absolute_change,
+         pct_change, lower_change, upper_change) |>
+knitr::kable(
+  digits = 2,
+  col.names = c(
+    "Date",
+    "Actual",
+    "Forecast",
+    "Change",
+    "Change (%)",
+    "Lower (%)",
+    "Upper (%)"
+  ))
+```
+
+The EV registrations for November 2026 reports a predicted forecast with a lower bound at 55,718 registrations and a upper bound with 125,816 registrations, and a predicted average of 85,535 registrations. Comparing the actual number of registrations in October 2026 compared to the forecast for November 2026, we expect to see a 15.42% decline in registrations since October with a prediction interval of a 44.90% decrease up to a increase of 24.41%. Because the prediction interval includes positive and negative changes, the model cannot reliably establish the direction of the monthly changes. Decision makers should consider the full prediction interval rather than relying solely on a predicted decline or growth.
+
+{{<pagebreak>}}
+
+**Forecasting Problem: US EV Sales Metric**
+
+In this project, we will be forecasting the trends of EV registration using the predictors: Gasoline prices and Car Loan Interest Rates. The model will forecast based on the monthly data collected by EMBER, a company focusing on energy research.
+
+The target variable is the monthly EV sales in the United States. In the original data set, EMBER collects new passenger cars registered for the first time in the month. In this case, every single new car registered will be considered a sale of a new car (view source data methodology for more). EV in this forecasting data will include Battery Electric as well as Plug-in Hybrid cars.
+
+##### **Data Collection and Transformations**
+
+The EV Sales Data Tracker provides a monthly data set on EV and combustion car sales across 59 countries. Our purpose for this is forecasting the 1 month ahead EV sales for the United States.
+
+Additional parameters added were the regular gasoline prices from GASREGM and a 60 Month Auto loan rate from BRMALR0102.
+
+The BRMALR0102 is the Bankrate Monitor (BRM): Auto Loan Rate – 60 Month New Car which represents the monthly car interest rate. The original data was collected weekly so the rates were averaged across for each month.
+
+The GASREGM is the gasoline price series collected from U.S. Energy Information Administration (EIA) : US Regular All Formulations Gas Price. The data set used the ALFRED vintage to prevent data leakage. The units measured are dollars per gallon for gasoline and on a monthly frequency.
+
+For the rest of the project, each parameter was transformation, specifically:
+
+- EV Registrations: First Difference Natural Log - Approximate Monthly Growth
+
+- Gasoline Prices: First difference of natural log - Approximate Monthly Price growth rate
+
+- Auto loan interest Rates: First Difference - Monthly Percentage point change in interest Rates
+
+Each variable had a lagged period within the data set to capture delayed economic effects. One of the key assumptions for this decision was that changes in gas prices requires timing and consideration before purchasing a EV.
+
+{{<pagebreak>}} \##### **Exploratory Data Analysis**
+
+```{r}
+ev_gas |>
+  autoplot(Registrations) +
+  geom_vline(
+    xintercept = yearmonth("2023 Jan"),
+    color = "blue",
+    linetype = "dashed"
+  ) +
+  geom_vline(
+    xintercept = yearmonth("2025 Oct"),
+    color = "red",
+    linetype = "dashed"
+  ) +
+  annotate(
+    "text",
+    x = yearmonth("2023 Jan"),
+    y = 180000,
+    label = "Manufacturer Cap Removed",
+    angle = 90,
+    vjust = -0.5,
+    color = "blue",
+    size = 3
+  ) +
+  annotate(
+    "text",
+    x = yearmonth("2025 Oct"),
+    y = 180000,
+    label = "EV Tax Credits Expired",
+    angle = 90,
+    vjust = -0.5,
+    color = "red",
+    size = 3
+  ) +
+  labs(
+    title = "Monthly US Electric Vehicle Registrations",
+    subtitle = "January 2011 – October 2026",
+    x = "Year",
+    y = "EV Registrations"
+  ) +
+  theme_minimal()
+```
+
+- January 1, 2023 - Removal of the manufacturer sales cap: The Inflation Reduction Act, manufactures that had previously exceeded the 200,000 vehicle sales cap became eligible again for the EV tax credits under the revised eligibility rules.
+
+  October 1, 2025 - Expiration of Federal EV tax credits: Under the One Big Beautiful Bill, the EV tax for consumers ended on September 30th 2025. Purchases of EVs before that period may have caused a surge in demand before a sudden decline.
+
+##### **Seasonal Growth Patterns**
+
+```{r}
+ev_gas |>
+  gg_season(diff_ev) +
+  labs(
+    title = "Seasonality in EV Registration Growth",
+    x = "Month",
+    y = "Log Growth"
+  ) +
+  theme_minimal()
+```
+
+- The series trends with time, taking the log growth allows us to see some sort of monthly seasonality in the data. Variable years have variable spikes, however January appears to have a reasonable consistency.
+
+##### **ACF of Registrations**
+
+```{r}
+ev_gas |>
+  ACF(Registrations, lag_max = 36) |>
+  autoplot() +
+  labs(title = "ACF of EV Registrations") +
+  theme_minimal()
+```
+
+- The untransformed auto correlation shows that the number of registrations has a slowly declining ACF, suggesting that the data is non-stationary.
+
+##### **ACF of First Difference of Logged Registration**
+
+```{r}
+ev_gas |>
+  ACF(diff_ev, lag_max = 36) |>
+  autoplot() +
+  labs(title = "ACF of EV Registration Log Growth") +
+  theme_minimal()
+```
+
+- Taking the log difference of ACF, we see that the auto correlation declines much more quickly, however there are still spikes particularity at lag 12 suggesting seasonality.
+
+- The log difference suggest that it helps remove persistent trend however seasonality still remains.
+
+##### **KPSS Test**
+
+```{r}
+bind_rows(
+  ev_gas |>
+    features(Registrations, unitroot_kpss) |>
+    mutate(Series = "Original"),
+  
+  ev_gas |>
+    features(diff_ev, unitroot_kpss) |>
+    mutate(Series = "Log Differenced")
+) |>
+  select(Series, everything()) |>
+  knitr::kable(digits = 4)
+```
+
+The KPSS test suggests that the original EV registration data is non-stationary, meaning that the statistical data is not stable over time.
+
+After logging and taking the first difference, we fail to reject the null hypothesis for the KPSS test, making it more stable over time and better fit for forecasting.
+
+We are now able to model how registration changes month to month.
+
+##### **Policy Shocks**
+
+One of the main interests is the effect of the policy changes that happened on January 1st 2023 where the 200,000 -vehicle manufacturer tax credit cap was removed under the Inflation Reduction Act. On September 30th, 2025, the termination of the federal clean vehicle purchase tax credits. One of the important point to be aware is that the plans to terminate the EV tax credit was signed in July 4th 2025 and implemented in September. Customer purchases may have anticipated the removal 3 months ahead, encouraging purchases in July
+
+Because both policy changes occurred after the initial training and validation periods, there was not enough historical data for dummy variables to produce reliable estimates of its effects. Instead we can observe the effects:
+
+```{r}
+ev_gas_plot
+```
+
+```{r}
+ev_gas |>
+  mutate(pct_change = 100 * (Registrations / lag(Registrations) - 1)) |>
+  filter(Date == yearmonth("2025 Oct")) |>
+  select(Date, Registrations, pct_change) |> knitr::kable(digits = 2)
+```
+
+- Log-Difference EV registration represents the month to month growth rate of EV registrations.
+
+Figure 1 shows a 48% decline in EV registration from September to October. This decline coincides with the expiration of federal EV tax credits on September 30, 2025.
+
+Another detail to notice here is a the seasonality dip at each January suggesting a 12 month cycle.
+
+##### **Benchmark Models**
+
+```{r}
+final_accuracy |>
+  filter(.model %in% c("naive", "snaive", "mean", "drift")) |>
+  arrange(RMSE) |> knitr::kable(digits = 2)
+```
+
+In this forecast, we will be using 4 benchmark models:
+
+- Naive: Forecasts using the previous observation
+
+- Seasonal Naive: Forecasts using observations from 12 months earlier
+
+- Mean: Historical Sample Mean
+
+- Drift: Last observed value plus an averaged historical change per period
+
+The Naive benchmark has the smallest RMSE of 23758.47, we will be using that as a benchmark to compete with in our forecast
+
+##### **Univariate Models: ETS, ARIMA, Log**
+
+The model specifications for each method:
+
+```{r}
+model_train |>
+  select(ets, arima, log_arima) |>
+  as_tibble() |>
+  pivot_longer(
+    everything(),
+    names_to = "Model",
+    values_to = "Specification"
+  ) |>
+  mutate(Specification = format(Specification)) |>
+  knitr::kable()
+```
+
+ETS: Multiplicative Error, Additive trend, and No seasonality
+
+ARIMA: First order difference, two moving average terms, and one seasonal auto regressive term at lag 12
+
+Log(ARIMA): First order differentiating of logged registrations, two moving average terms, one seasonal auto regressive term, one seasonal moving term, and drift
+
+Each model specification was selected by minimizing the AICc, while model coefficients were estimated using maximum likelihood. Here, we see that the Log ARIMA outperformed the ARIMA and ETS model.
+
+```{r}
+final_accuracy |>
+  filter(.model %in% c("log_arima", "arima", "ets")) |>
+  arrange(RMSE) |> knitr::kable(digits = 2)
+```
+
+The Log ARIMA contains two additional parameters: the seasonal moving average term and a drift term, capturing the seasonal shocks in the growth of EV registrations.
+
+##### **Lasso Regression model**
+
+To test whether additional lags improve forecasting performance, the Lasso model was provided with 36 candidate predictors:
+
+- 1–12 month lags of gasoline price growth, auto loan interest rate changes, and log-differenced EV registrations.
+
+The lambda parameter controls the strength of the penalty applied to the regression coefficients. Lambda was chosen by evaluating 100 candidate values and minimizing the one-month-ahead validation RMSE of EV registration log growth.
+
+An expanding window was used to re-estimate the regression coefficients at every forecast origin while keeping the optimized lambda fixed at approximately 0.05.
+
+```{r}
+best_lambda
+```
+
+```{r}
+b = as.matrix(coef(lasso_final))
+
+b[b[, 1] != 0, , drop = FALSE] |>
+  knitr::kable(
+    digits = 4,
+    col.names = "Coefficient",
+    caption = "Retained Lasso Regression Coefficients"
+  )
+```
+
+The Retained Lasso Regression Predictors tell us that only the EV lag at periods 9 and 12 were maintained in lasso regression during the training period while the rest were shrunk to 0 by the lambda penalty. This tells us that the historical data of EV registrations may be a more helpful indicator instead of external variables like gas or car rates, as per this model. The 12 month lag can be seen in the seasonal dips at every December - January looking at the plot from above. This suggests possible strong seasonal data, which is also reflected in the ARIMA model selection.
+
+##### **ARIMAX Model**
+
+##### **Lasso vs ARIMAX Model: 2 vs 6 Regressors**
+
+```{r}
+model_train |> select(arimax) |> report()
+```
+
+The ARIMAX regressors included:
+
+- Gasoline price growth at lags: 4, 6, 8
+
+- Interest Rate Change at lags: 1, 3, 6
+
+Gasoline prices may play a long term decision factor for consumers, a higher persistent price in gas over time may shift behavior into a cheaper fuel cost alternative.
+
+Lagged predictors for interest rate changes may capture consumer behavior about timing the markets by delaying purchases.
+
+```{r}
+arimax_lasso_plot
+```
+
+Looking at the graph, there are some sections in time where the ARIMAX estimates higher than the Lasso and some points where the Lasso Estimates higher than the ARIMAX.
+
+```{r}
+final_accuracy |>
+  filter(.model %in% c("log_arima", "arimax", "lasso_expanding")) |>
+  arrange(RMSE) |> knitr::kable(digits = 2)
+```
+
+The model with the lowest RMSE is still the Log ARIMA model.
+
+##### Combined Forecast Model
+
+```{r}
+dm_data |> select(ets, arima, log_arima, arimax, lasso) |>
+  cor() |> knitr::kable(digits = 3)
+```
+
+The combined forecast models were created using equal weights
+
+The correlation forecast errors within the five models suggests that the models are generally capturing similar errors, suggesting limited benefits of combining the models.
+
+```{r}
+combined_comparison |> knitr::kable(digits = 2)
+```
+
+The combined forecast model consisting of ETS, ARIMA, Log ARIMA, and ARIMAX achieved lower RMSE than the individual models. Except the Diebold-Mariano test provides statistically insignificant results at p value = 0.2188, saying that the combined forecast model achieved lower RMSE compared to the naive model but not at a statistically significant.
+
+##### **Out of Sample Forecast Evaluation**
+
+The initial training period includes data from January 2011 which is the earliest data point, till December 2022, which is 144 monthly observations. The evaluation sample includes data from January 2023 - October 2026 which is 46 monthly data points. The forecast horizon is 1 month ahead.
+
+An expanding window was used to re-estimate each model, simulating new observations per 1 step ahead horizons. This allows the model to retrain historical information while incorporating new observations. All models were evaluated using one month ahead forecasts, with error metrics RMSE, MAE, and MAPE.
+
+```{r}
+final_accuracy |>
+  mutate(.model = recode(.model,
+                         combined = "ETS + ARIMA + Log ARIMA",
+                         combined2 = "ETS + ARIMAX",
+                         combined3 = "ETS + Lasso + ARIMAX",
+                         combined4 = "ETS + ARIMA + Log ARIMA + ARIMAX",
+                         log_arima = "Log ARIMA",
+                         arimax = "ARIMAX",
+                         lasso_expanding = "Lasso",
+                         arima = "ARIMA",
+                         ets = "ETS",
+                         naive = "Naive",
+                         drift = "Drift",
+                         snaive = "Seasonal Naive",
+                         mean = "Mean"
+  )) |>
+  rename(Model = .model) |>
+  knitr::kable(digits = 2)
+```
+
+The final rankings tell us that the model of 4 combined methods produces the lowest RMSE of out of the 13 models, including the benchmarks.
+
+Here, we can see that the naive model has the lowest RMSE among the benchmark models.
+
+While the Log ARIMA did not produce the lowest RMSE among the combined forecast, it has the lowest MAE of all the models. The final forecast will use the Log ARIMA model.
+
+##### **Diebold - Mariano Test**
+
+```{r}
+dm_naive
+```
+
+The Diebold-Mariano Test states we failed to reject the null hypothesis at the 5% significance level. In this case, there is insufficient statistical evidence to say that the Log ARIMA outperformed the Naive model. However, the RMSE of the Naive model at 23758.47 vs the RMSE of the Log ARIMA model at 20928.18 showed a 11.91% reduction in RMSE.
+
+```{r}
+dm_combined_naive
+```
+
+Similarly, the 4 model combined forecast produced a 13.10% reduction in RMSE compared to the Naive model. However th the p value of 0.2188 there is insufficient evidence to say that the combined model performs better than the naive.
+
+##### **95% prediction Interval**
+
+Instead of using a direct point forecast, using the Log ARIMA model, we can utilize a 95% prediction interval with 95.65% historical coverage (44 out of 46 months) for the forecast of November 2026.
+
+```{r}
+forecast_graph
+```
+
+##### Prediction Interval Evaluation
+
+```{r}
+interval_accuracy_tbl
+```
+
+Evaluating the accuracy of our prediction interval, among the 46 monthly observations in the evaluation set, only two fell outside of the 95% prediction intervals.
+
+```{r}
+missed_dates |> knitr::kable()
+```
+
+The two months were October 2025 and November 2025, which were two months immediately following the EV tax credit being rescinded. Consumers may have purchased EVs in the month before the tax credit ended contributing to a higher demand in September leading up to a decline in October and into November. Because the Log ARIMA model utilized historical registration data, the model was not able to incorporate policy changes. These large shocks are reflected in the two dates that were missed outside the 95% intervals.
+
+##### **Final One-Month-Ahead Forecast**
+
+The final model utilizes the Log ARIMA model, refitted on all the available monthly observations from January 2011 through October 2026 to forecast November 2026.
+
+While it was not the model with the lowest RMSE, the additional complexity of the combined models did not add a significant reduction in RMSE. The Diebold-Marino test did not show any statistically significant evidence that it performed better than the naive benchmark model. A relatively wide prediction interval also shows us that the historical data generally falls within the 95% prediction intervals. However, wide intervals also indicate substantial forecast uncertainty.
+
+```{r}
+final_interval |>
+  select(Date, .mean, `95%_lower`, `95%_upper`) |>
+  knitr::kable(digits = 0)
+```
+
+The November forecast for EV registration falls within a 95% prediction interval of \[55718, 125816\] and a mean of 85535 registrations.
+
+##### **Data Sources**
+
+- Ember — EV Sales Data Tracker: <https://ember-energy.org/data/ev-sales-tracker/>
+- ALFRED — US Regular All Formulations Gas Price (GASREGM) : <https://alfred.stlouisfed.org/series?seid=GASREGM>
+- FRED — Bankrate Monitor: Auto Loan Rate, 60 Month New Car (BRMALR0102) : <https://fred.stlouisfed.org/series/BRMALR0102>
