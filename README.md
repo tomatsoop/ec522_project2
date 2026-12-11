@@ -44,7 +44,7 @@ install.packages(c("tidyverse", "fpp3", "ggtime",
 source("final_script.R")
 ```
 
-6. Open and render the Quarto write-up to reproduce the final report.
+6. Open and render the Quarto write-up `project2_writeup.qmd` to reproduce the final report.
 
 ## Forecasting Methods
 
